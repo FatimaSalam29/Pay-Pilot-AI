@@ -1,5 +1,5 @@
 export type InvoiceStatus = 'draft' | 'sent' | 'pending' | 'paid' | 'overdue' | 'cancelled';
-export type PaymentStatus = 'COMPLETED' | 'PENDING' | 'FAILED' | 'REFUNDED';
+export type PaymentStatus = 'COMPLETED' | 'PENDING' | 'FAILED' | 'REFUNDED' | 'EXPIRED' | 'CANCELLED';
 
 export interface Profile {
   id: string;
@@ -70,8 +70,12 @@ export interface Payment {
   user_id: string;
   invoice_id: string;
   customer_id?: string | null;
+  gateway?: string | null;
   paypal_order_id?: string | null;
   paypal_capture_id?: string | null;
+  safepay_tracker?: string | null;
+  safepay_transaction_ref?: string | null;
+  safepay_state?: string | null;
   amount: number;
   currency: string;
   status: PaymentStatus;
@@ -80,6 +84,7 @@ export interface Payment {
   payer_name?: string | null;
   raw_details?: any;
   created_at: string;
+  updated_at?: string;
   // Joins
   invoice?: Invoice | null;
   invoices?: Invoice | null;

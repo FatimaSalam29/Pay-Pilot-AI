@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@paypal/react-paypal-js": "^8.7.0",
+    "@sfpy/node-core": "^0.4.0",
     "@supabase/ssr": "^0.5.1",
     "@supabase/supabase-js": "^2.45.4",
     "class-variance-authority": "^0.7.0",

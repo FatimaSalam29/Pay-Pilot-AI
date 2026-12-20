@@ -86,7 +86,9 @@ export async function GET(
     // Query completed payment details for receipt rendering if settled
     const { data: payment } = await supabase
       .from("payments")
-      .select("id, paypal_capture_id, amount, currency, created_at, payer_name, payer_email")
+      .select(
+        "id, gateway, payment_method, paypal_capture_id, safepay_tracker, safepay_transaction_ref, safepay_state, amount, currency, status, created_at, payer_name, payer_email"
+      )
       .eq("invoice_id", invoice.id)
       .eq("status", "COMPLETED")
       .order("created_at", { ascending: false })

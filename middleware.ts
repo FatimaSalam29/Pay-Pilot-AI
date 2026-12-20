@@ -14,7 +14,8 @@ export const config = {
      * - favicon.ico (favicon file)
      * - pay/ (public invoice payment link)
      * - api/paypal/ (public/external payment hooks or orders)
+     * - api/safepay/webhook (Safepay server-to-server webhook callbacks)
      */
-    '/((?!_next/static|_next/image|favicon.ico|pay/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|pay/|api/safepay/webhook|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

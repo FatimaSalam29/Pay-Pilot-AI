@@ -65,12 +65,19 @@ export default function PaymentsPage() {
     const q = searchQuery.toLowerCase();
     const invNum = (p.invoices as any)?.invoice_number || "";
     const custName = (p.customers as any)?.name || p.payer_name || "";
-    const txnId = p.paypal_capture_id || p.paypal_order_id || "";
+    const txnId =
+      p.paypal_capture_id ||
+      p.paypal_order_id ||
+      p.safepay_transaction_ref ||
+      p.safepay_tracker ||
+      "";
+    const gateway = (p.gateway || p.payment_method || "").toLowerCase();
 
     return (
       invNum.toLowerCase().includes(q) ||
       custName.toLowerCase().includes(q) ||
-      txnId.toLowerCase().includes(q)
+      txnId.toLowerCase().includes(q) ||
+      gateway.includes(q)
     );
   });
 
@@ -83,7 +90,7 @@ export default function PaymentsPage() {
             Payment Transactions
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Complete audit ledger of captured PayPal transactions and settlements.
+            Complete audit ledger of captured PayPal and Safepay transactions and settlements.
           </p>
         </div>
 
@@ -155,10 +162,14 @@ export default function PaymentsPage() {
                     <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="px-6 py-4">
                         <span className="font-mono text-xs font-semibold text-gray-900 block">
-                          {p.paypal_capture_id || p.paypal_order_id || "N/A"}
+                          {p.paypal_capture_id ||
+                            p.paypal_order_id ||
+                            p.safepay_transaction_ref ||
+                            p.safepay_tracker ||
+                            "N/A"}
                         </span>
                         <span className="text-[11px] text-gray-400 capitalize flex items-center gap-1 mt-0.5">
-                          via {p.payment_method}
+                          via {p.gateway || p.payment_method}
                         </span>
                       </td>
                       <td className="px-6 py-4">
@@ -195,8 +206,10 @@ export default function PaymentsPage() {
                           variant={
                             p.status === "COMPLETED"
                               ? "success"
-                              : p.status === "FAILED"
+                              : p.status === "FAILED" || p.status === "EXPIRED"
                               ? "destructive"
+                              : p.status === "CANCELLED"
+                              ? "outline"
                               : "default"
                           }
                         >

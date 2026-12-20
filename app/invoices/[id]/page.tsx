@@ -81,11 +81,14 @@ export default function InvoiceDetailsPage() {
 
       setInvoice(inv as any);
 
-      // Fetch linked payment if any
+      // Fetch latest completed linked payment if any
       const { data: payment } = await supabase
         .from("payments")
         .select("*")
         .eq("invoice_id", invoiceId)
+        .eq("status", "COMPLETED")
+        .order("created_at", { ascending: false })
+        .limit(1)
         .maybeSingle();
 
       if (payment) setPaymentRecord(payment as any);
@@ -304,7 +307,19 @@ export default function InvoiceDetailsPage() {
               <p className="text-xs text-emerald-700 mt-0.5">
                 {paymentRecord ? (
                   <>
-                    Transaction ID: <span className="font-mono font-medium">{paymentRecord.paypal_capture_id}</span> via PayPal on {formatDate(paymentRecord.created_at)}
+                    Transaction ID:{" "}
+                    <span className="font-mono font-medium">
+                      {paymentRecord.paypal_capture_id ||
+                        paymentRecord.safepay_transaction_ref ||
+                        paymentRecord.safepay_tracker ||
+                        paymentRecord.id}
+                    </span>{" "}
+                    via{" "}
+                    {(paymentRecord.gateway || paymentRecord.payment_method || "paypal")
+                      .toLowerCase() === "safepay"
+                      ? "Safepay"
+                      : "PayPal"}{" "}
+                    on {formatDate(paymentRecord.created_at)}
                     {paymentRecord.payer_email && ` (${paymentRecord.payer_email})`}
                   </>
                 ) : (
