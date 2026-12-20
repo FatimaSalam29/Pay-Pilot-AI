@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { fetchSafepayPaymentStatus } from "@/lib/safepay";
 import {
   canMarkInvoicePaid,
+  extractSafepayOrderIdFromMetadata,
   isValidSafepayTracker,
   mapSafepayTrackerStateToStatus,
   resolveNextPaymentStatus,
@@ -79,9 +80,9 @@ export async function POST(req: NextRequest) {
     const remote = await fetchSafepayPaymentStatus(cleanTracker);
     const trackerState = remote.state;
 
-    // Cross-check invoice association from metadata if no local row existed
+    // Cross-check invoice association from supported `metadata.order_id` if no local row existed
     if (!paymentRecord) {
-      const metaInvoiceId = remote.metadata?.invoice_id;
+      const metaInvoiceId = extractSafepayOrderIdFromMetadata(remote.metadata);
       if (!metaInvoiceId || metaInvoiceId !== invoice.id) {
         return NextResponse.json(
           { error: "Tracker is not associated with this invoice." },

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { fetchSafepayPaymentStatus } from "@/lib/safepay";
 import {
   canMarkInvoicePaid,
+  extractSafepayOrderIdFromMetadata,
   getSafepaySandboxConfig,
   isValidSafepayTracker,
   mapSafepayTrackerStateToStatus,
@@ -120,7 +121,9 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     const invoiceId: string | undefined =
-      paymentRecord?.invoice_id || event?.data?.metadata?.invoice_id;
+      paymentRecord?.invoice_id ||
+      extractSafepayOrderIdFromMetadata(event?.data?.metadata) ||
+      undefined;
 
     if (!invoiceId) {
       console.warn(`Safepay webhook ${eventToken} (${eventType}) has no matching invoice for tracker ${cleanTracker}.`);

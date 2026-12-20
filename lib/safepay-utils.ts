@@ -302,6 +302,79 @@ export function canMarkInvoicePaid(params: {
 }
 
 /**
+ * Builds the officially supported metadata payload for POST /order/payments/v3/.
+ * Official Safepay Express Checkout docs document `order_id` as the merchant
+ * reference key; custom keys like `invoice_id` are rejected by Safepay with
+ * `SafepayUnknownError: unsupported meta key invoice_id`.
+ *
+ * Primary invoice-to-payment tracking is stored in Supabase `public.payments`
+ * keyed by `safepay_tracker`.
+ */
+export function buildSafepaySessionMetadata(invoiceId: string): { order_id: string } {
+  const cleanId = (invoiceId || "").trim();
+  if (!cleanId) {
+    throw new Error("Invoice ID is required to build Safepay session metadata.");
+  }
+  return { order_id: cleanId };
+}
+
+/**
+ * Extracts `order_id` from any documented Safepay metadata response shape:
+ * - Webhook / flat map: `{ order_id: "..." }`
+ * - Add-metadata wrapper: `{ data: { order_id: "..." } }`
+ * - Tracker concept object: `{ order_id: { key: "order_id", value: "..." } }`
+ */
+export function extractSafepayOrderIdFromMetadata(metadata: unknown): string | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const meta = metadata as Record<string, any>;
+
+  const direct = meta.order_id;
+  if (typeof direct === "string" && direct.trim()) {
+    return direct.trim();
+  }
+  if (direct && typeof direct === "object" && typeof direct.value === "string" && direct.value.trim()) {
+    return direct.value.trim();
+  }
+
+  const nested = meta.data?.order_id;
+  if (typeof nested === "string" && nested.trim()) {
+    return nested.trim();
+  }
+  if (nested && typeof nested === "object" && typeof nested.value === "string" && nested.value.trim()) {
+    return nested.value.trim();
+  }
+
+  return null;
+}
+
+/**
+ * Maps unambiguous Safepay-supported currencies to ISO 3166-1 alpha-2 country
+ * codes verified against Safepay's `GET /user/meta/v2/countries` endpoint.
+ * Returns `undefined` for multi-country currencies (e.g., EUR) or unknown codes
+ * so optional customer prefill never sends an unsupported or missing country.
+ */
+export function getSafepayCustomerCountry(
+  currency: string | null | undefined
+): string | undefined {
+  switch ((currency || "").trim().toUpperCase()) {
+    case "PKR":
+      return "PK";
+    case "USD":
+      return "US";
+    case "GBP":
+      return "GB";
+    case "CAD":
+      return "CA";
+    case "AED":
+      return "AE";
+    case "SAR":
+      return "SA";
+    default:
+      return undefined;
+  }
+}
+
+/**
  * Splits a full customer name into first/last name for optional Safepay customer prefill.
  */
 export function splitCustomerName(fullName: string | null | undefined): {

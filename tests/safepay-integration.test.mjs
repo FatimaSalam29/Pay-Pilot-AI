@@ -6,8 +6,11 @@ import {
   SAFEPAY_SANDBOX_HOST,
   assertInvoicePayable,
   buildSafepayRedirectUrls,
+  buildSafepaySessionMetadata,
   canMarkInvoicePaid,
+  extractSafepayOrderIdFromMetadata,
   fromSafepayMinorUnits,
+  getSafepayCustomerCountry,
   getSafepaySandboxConfig,
   isValidSafepayTracker,
   mapSafepayTrackerStateToStatus,
@@ -431,4 +434,57 @@ test("buildSafepayRedirectUrls, isValidSafepayTracker, and splitCustomerName hel
   assert.deepEqual(splitCustomerName("Ali Hamas"), { firstName: "Ali", lastName: "Hamas" });
   assert.deepEqual(splitCustomerName("Ayesha"), { firstName: "Ayesha", lastName: "Customer" });
   assert.deepEqual(splitCustomerName(""), { firstName: "Customer", lastName: "PayPilot" });
+});
+
+test("buildSafepaySessionMetadata - sends only officially supported order_id key", () => {
+  const metadata = buildSafepaySessionMetadata("inv-uuid-123");
+  assert.deepEqual(metadata, { order_id: "inv-uuid-123" });
+  assert.deepEqual(Object.keys(metadata), ["order_id"]);
+  assert.equal("invoice_id" in metadata, false);
+  assert.equal("invoice_number" in metadata, false);
+  assert.equal("source" in metadata, false);
+
+  assert.throws(() => buildSafepaySessionMetadata("   "), /Invoice ID is required/);
+});
+
+test("extractSafepayOrderIdFromMetadata - reads order_id across documented Safepay shapes", () => {
+  // Webhook / flat metadata shape
+  assert.equal(
+    extractSafepayOrderIdFromMetadata({ order_id: "inv-flat-1", source: "hosted" }),
+    "inv-flat-1"
+  );
+  // Tracker concept object shape
+  assert.equal(
+    extractSafepayOrderIdFromMetadata({
+      order_id: { token: "meta_1", key: "order_id", value: "inv-obj-2" },
+    }),
+    "inv-obj-2"
+  );
+  // Add-metadata nested wrapper shape
+  assert.equal(
+    extractSafepayOrderIdFromMetadata({ data: { order_id: "inv-nested-3" } }),
+    "inv-nested-3"
+  );
+  // Nested wrapper with object value
+  assert.equal(
+    extractSafepayOrderIdFromMetadata({ data: { order_id: { value: "inv-nested-4" } } }),
+    "inv-nested-4"
+  );
+  // Missing / invalid shapes
+  assert.equal(extractSafepayOrderIdFromMetadata(null), null);
+  assert.equal(extractSafepayOrderIdFromMetadata({}), null);
+  assert.equal(extractSafepayOrderIdFromMetadata({ invoice_id: "legacy" }), null);
+});
+
+test("getSafepayCustomerCountry - returns verified ISO country codes or undefined", () => {
+  assert.equal(getSafepayCustomerCountry("PKR"), "PK");
+  assert.equal(getSafepayCustomerCountry("usd"), "US");
+  assert.equal(getSafepayCustomerCountry("GBP"), "GB");
+  assert.equal(getSafepayCustomerCountry("CAD"), "CA");
+  assert.equal(getSafepayCustomerCountry("AED"), "AE");
+  assert.equal(getSafepayCustomerCountry("SAR"), "SA");
+  // Multi-country currency should not guess a country
+  assert.equal(getSafepayCustomerCountry("EUR"), undefined);
+  assert.equal(getSafepayCustomerCountry("UNKNOWN"), undefined);
+  assert.equal(getSafepayCustomerCountry(null), undefined);
 });

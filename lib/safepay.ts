@@ -1,6 +1,8 @@
 import { Safepay } from "@sfpy/node-core";
 import {
   buildSafepayRedirectUrls,
+  buildSafepaySessionMetadata,
+  getSafepayCustomerCountry,
   getSafepaySandboxConfig,
   normalizeAndValidateSafepayCurrency,
   splitCustomerName,
@@ -61,17 +63,24 @@ export async function createSafepayHostedCheckout(params: {
   const currency = normalizeAndValidateSafepayCurrency(params.currency);
   const amountMinor = toSafepayMinorUnits(params.amount);
 
-  // Optional: prefill customer information on Safepay hosted checkout
+  // Optional: prefill customer information on Safepay hosted checkout.
+  // POST /user/customers/v1 requires first_name, last_name, email, phone_number,
+  // and a valid ISO 3166-1 alpha-2 country code. Skip cleanly if unavailable so
+  // optional prefill never emits errors or blocks checkout.
   let safepayUserToken: string | undefined;
-  if (params.customer?.email) {
+  const customerEmail = params.customer?.email?.trim();
+  const customerPhone = params.customer?.phone?.trim();
+  const customerCountry = getSafepayCustomerCountry(currency);
+
+  if (customerEmail && customerPhone && customerCountry) {
     try {
-      const { firstName, lastName } = splitCustomerName(params.customer.name);
+      const { firstName, lastName } = splitCustomerName(params.customer?.name);
       const customerRes = await client.customers.object.create({
         first_name: firstName,
         last_name: lastName,
-        email: params.customer.email,
-        phone_number: params.customer.phone || undefined,
-        country: currency === "PKR" ? "PK" : undefined,
+        email: customerEmail,
+        phone_number: customerPhone,
+        country: customerCountry,
         is_guest: true,
       });
       const maybeToken = customerRes?.data?.token;
@@ -85,6 +94,7 @@ export async function createSafepayHostedCheckout(params: {
   }
 
   // 1. Create payment tracker/session server-side
+  // Only pass officially documented metadata keys (`order_id`).
   const sessionPayload: Record<string, any> = {
     merchant_api_key: config.apiKey,
     intent: "CYBERSOURCE",
@@ -93,11 +103,7 @@ export async function createSafepayHostedCheckout(params: {
     currency,
     amount: amountMinor,
     include_fees: false,
-    metadata: {
-      invoice_id: params.invoiceId,
-      invoice_number: params.invoiceNumber,
-      source: "paypilot-ai",
-    },
+    metadata: buildSafepaySessionMetadata(params.invoiceId),
   };
 
   if (safepayUserToken) {
